@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>შენთვის 🌻</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #050507;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Noto Sans Georgian', sans-serif;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .message-container {
+      position: fixed;
+      bottom: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 10;
+      width: 90%;
+      max-width: 600px;
+      pointer-events: none;
+      opacity: 0;
+      animation: fadeInText 2.5s ease forwards;
+      animation-delay: 2.2s;
+    }
+
+    .main-text {
+      color: #fff8e7;
+      font-size: clamp(1.2rem, 3.5vw, 1.75rem);
+      font-weight: 600;
+      line-height: 1.5;
+      text-shadow: 0 0 18px rgba(255, 193, 7, 0.55), 0 2px 10px rgba(0, 0, 0, 0.9);
+      letter-spacing: 0.3px;
+    }
+
+    .sub-hint {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: rgba(255, 224, 130, 0.45);
+      letter-spacing: 0.5px;
+    }
+
+    @keyframes fadeInText {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 15px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="message-container">
+    <!-- აქ შეგიძლია შეცვალო ტექსტი შენი სურვილისამებრ -->
+    <div class="main-text">მზესუმზირები შენთვის, რადგან ყოველთვის ანათებ ჩემს დღეებს 🌻</div>
+    <div class="sub-hint">დააჭირე ეკრანს ახალი ყვავილის გასაშლელად ✨</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width, height;
+    let particles = [];
+    let flowers = [];
+    let sparkles = [];
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ფონის ნაზი მანათობელი წერტილები
+    for (let i = 0; i < 45; i++) {
+      sparkles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.4,
+        alpha: Math.random(),
+        speed: (Math.random() - 0.5) * 0.015
+      });
+    }
+
+    class Sunflower {
+      constructor(x, y, scale, delay, hasStem = true, stemBaseX = null) {
+        this.x = x;
+        this.y = y;
+        this.scale = scale;
+        this.delay = delay;
+        this.hasStem = hasStem;
+        this.stemBaseX = stemBaseX !== null ? stemBaseX : x + (Math.random() - 0.5) * 40;
+        this.stemBaseY = height + 20;
+
+        this.progress = 0;
+        this.stemProgress = hasStem ? 0 : 1;
+        this.petalStrokes = [];
+        this.seedStrokes = [];
+        this.leaves = [];
+        this.initialized = false;
+      }
+
+      initGeometry() {
+        this.initialized = true;
+        const radius = 58 * this.scale;
+
+        // ფოთლები ღეროზე
+        if (this.hasStem) {
+          this.leaves.push({ t: 0.42, dir: -1, size: 38 * this.scale });
+          this.leaves.push({ t: 0.62, dir: 1, size: 42 * this.scale });
+        }
+
+        // გარე და შიდა ფურცლების შტრიხები (მხატვრული ეფექტისთვის)
+        const layers = [
+          { count: 26, len: radius * 1.45, wid: 13 * this.scale, color1: '#e68a00', color2: '#ffbe0b' },
+          { count: 24, len: radius * 1.25, wid: 11 * this.scale, color1: '#ffaa00', color2: '#ffe169' },
+          { count: 20, len: radius * 1.0,  wid: 9 * this.scale,  color1: '#ffc300', color2: '#fff3b0' }
+        ];
+
+        layers.forEach((layer, lIdx) => {
+          for (let i = 0; i < layer.count; i++) {
+            const baseAngle = (Math.PI * 2 / layer.count) * i + lIdx * 0.14;
+            // თითო ფურცელზე რამდენიმე წვრილი შტრიხი
+            for (let s = 0; s < 4; s++) {
+              const angleOffset = (Math.random() - 0.5) * 0.08;
+              const lenVar = layer.len * (0.85 + Math.random() * 0.25);
+              this.petalStrokes.push({
+                angle: baseAngle + angleOffset,
+                len: lenVar,
+                wid: layer.wid * (0.4 + Math.random() * 0.5),
+                curve: (Math.random() - 0.5) * 14 * this.scale,
+                color: Math.random() > 0.45 ? layer.color2 : layer.color1,
+                alpha: 0.55 + Math.random() * 0.4
+              });
+            }
+          }
+        });
+
+        // მზესუმზირის გულის წერტილები და შტრიხები (ფილოტაქსისის სპირალი)
+        const centerR = radius * 0.52;
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+        const seedCount = Math.floor(170 * this.scale);
+
+        for (let i = 0; i < seedCount; i++) {
+          const r = centerR * Math.sqrt(i / seedCount);
+          const theta = i * goldenAngle;
+          const sx = this.x + r * Math.cos(theta);
+          const sy = this.y + r * Math.sin(theta);
+
+          let color = '#2b1304';
+          if (r > centerR * 0.78) color = '#7f3b08';
+          else if (r > centerR * 0.5) color = '#4a1e04';
+
+          this.seedStrokes.push({
+            x: sx,
+            y: sy,
+            size: (1.5 + Math.random() * 2.2) * this.scale,
+            color: color,
+            highlight: r > centerR * 0.72 && Math.random() > 0.6
+          });
+        }
+      }
+
+      getStemPoint(t) {
+        const cpX = (this.x + this.stemBaseX) / 2 + (this.x - this.stemBaseX) * 0.35;
+        const cpY = (this.y + this.stemBaseY) / 2;
+        const invT = 1 - t;
+        return {
+          x: invT * invT * this.stemBaseX + 2 * invT * t * cpX + t * t * this.x,
+          y: invT * invT * this.stemBaseY + 2 * invT * t * cpY + t * t * this.y
+        };
+      }
+
+      update(time) {
+        if (time < this.delay) return;
+        if (!this.initialized) this.initGeometry();
+
+        if (this.stemProgress < 1) {
+          this.stemProgress = Math.min(1, this.stemProgress + 0.022);
+        } else if (this.progress < 1) {
+          this.progress = Math.min(1, this.progress + 0.015);
+        }
+      }
+
+      draw() {
+        if (!this.initialized) return;
+
+        // 1. ღეროს დახატვა
+        if (this.hasStem && this.stemProgress > 0) {
+          const steps = Math.floor(45 * this.stemProgress);
+          for (let i = 0; i < steps; i++) {
+            const t1 = i / 45;
+            const t2 = (i + 1) / 45;
+            const p1 = this.getStemPoint(t1);
+            const p2 = this.getStemPoint(t2);
+
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = i % 2 === 0 ? '#2d5a27' : '#4a7c38';
+            ctx.lineWidth = (7 - t1 * 2.5) * this.scale;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+
+          // ფოთლები
+          this.leaves.forEach(leaf => {
+            if (this.stemProgress > leaf.t) {
+              const leafGrowth = Math.min(1, (this.stemProgress - leaf.t) * 3.5);
+              const pos = this.getStemPoint(leaf.t);
+              ctx.save();
+              ctx.translate(pos.x, pos.y);
+              ctx.rotate(leaf.dir * 0.65);
+              ctx.scale(leafGrowth, leafGrowth);
+
+              for (let s = -2; s <= 2; s++) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(
+                  leaf.dir * leaf.size * 0.6,
+                  -leaf.size * 0.45 + s * 3,
+                  leaf.dir * leaf.size * 1.2,
+                  s * 2
+                );
+                ctx.strokeStyle = s % 2 === 0 ? '#3a6b2c' : '#588b3f';
+                ctx.lineWidth = 4.5 * this.scale;
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+          });
+        }
+
+        // 2. ფურცლების დახატვა
+        if (this.progress > 0) {
+          const visiblePetals = Math.floor(this.petalStrokes.length * Math.min(1, this.progress * 1.15));
+          ctx.save();
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = 'rgba(255, 190, 11, 0.28)';
+
+          for (let i = 0; i < visiblePetals; i++) {
+            const p = this.petalStrokes[i];
+            const tipX = this.x + Math.cos(p.angle) * p.len;
+            const tipY = this.y + Math.sin(p.angle) * p.len;
+            const midX = this.x + Math.cos(p.angle) * (p.len * 0.5) - Math.sin(p.angle) * p.curve;
+            const midY = this.y + Math.sin(p.angle) * (p.len * 0.5) + Math.cos(p.angle) * p.curve;
+
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+            ctx.strokeStyle = p.color;
+            ctx.globalAlpha = p.alpha;
+            ctx.lineWidth = p.wid * 0.35;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 3. გულის დახატვა
+          const seedProgress = Math.max(0, (this.progress - 0.15) / 0.85);
+          const visibleSeeds = Math.floor(this.seedStrokes.length * seedProgress);
+
+          for (let i = 0; i < visibleSeeds; i++) {
+            const s = this.seedStrokes[i];
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+            ctx.fillStyle = s.color;
+            ctx.fill();
+
+            if (s.highlight) {
+              ctx.beginPath();
+              ctx.arc(s.x - 0.5, s.y - 0.5, s.size * 0.45, 0, Math.PI * 2);
+              ctx.fillStyle = '#d9822b';
+              ctx.fill();
+            }
+          }
+        }
+      }
+    }
+
+    // თაიგულის განლაგება (5 მზესუმზირა, როგორც ფოტოზე)
+    function createBouquet() {
+      flowers = [];
+      const cx = width / 2;
+      const cy = height * 0.44;
+      const baseScale = Math.min(width, height) < 600 ? 0.72 : 1.05;
+      const stemBase = cx;
+
+      // უკანა / ზედა მზესუმზირები
+      flowers.push(new Sunflower(cx - 75 * baseScale, cy - 95 * baseScale, baseScale * 1.05, 0, true, stemBase - 10));
+      flowers.push(new Sunflower(cx + 85 * baseScale, cy - 60 * baseScale, baseScale * 0.98, 25, true, stemBase + 10));
+
+      // წინა / ქვედა მზესუმზირები
+      flowers.push(new Sunflower(cx - 85 * baseScale, cy + 55 * baseScale, baseScale * 0.82, 45, true, stemBase - 15));
+      flowers.push(new Sunflower(cx + 5 * baseScale,  cy + 45 * baseScale, baseScale * 0.88, 60, true, stemBase));
+      flowers.push(new Sunflower(cx + 90 * baseScale, cy + 75 * baseScale, baseScale * 0.78, 75, true, stemBase + 15));
+    }
+
+    createBouquet();
+
+    // ეკრანზე დაჭერისას ახალი ყვავილის დამატება
+    window.addEventListener('click', (e) => {
+      const scale = (Math.min(width, height) < 600 ? 0.55 : 0.75) * (0.85 + Math.random() * 0.35);
+      flowers.push(new Sunflower(e.clientX, e.clientY, scale, frameCount, false));
+    });
+
+    let frameCount = 0;
+    function animate() {
+      frameCount++;
+      ctx.fillStyle = '#050507';
+      ctx.fillRect(0, 0, width, height);
+
+      // ფონის ნაზი ციმციმი
+      sparkles.forEach(sp => {
+        sp.alpha += sp.speed;
+        if (sp.alpha <= 0.1 || sp.alpha >= 0.9) sp.speed *= -1;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 220, 120, ${sp.alpha * 0.45})`;
+        ctx.fill();
+      });
+
+      flowers.forEach(flower => {
+        flower.update(frameCount);
+        flower.draw();
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
